@@ -13,12 +13,13 @@ from pathlib import Path
 import psutil
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .engine import LANGS, Engine
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = Path(os.environ.get("VOXSTREAM_MODELS", ROOT / "models"))
+MAX_CHARS = 2000  # per utterance / request
 app = FastAPI(title="voxstream")
 engine: Engine | None = None
 active = 0
@@ -60,10 +61,10 @@ def stats():
 
 
 class Req(BaseModel):
-    text: str
+    text: str = Field(max_length=MAX_CHARS)
     voice: str = "af_heart"
     lang: str = "en-us"
-    speed: float = 1.0
+    speed: float = Field(1.0, ge=0.5, le=2.0)
 
 
 @app.post("/v1/tts")
@@ -81,6 +82,10 @@ async def ws_tts(ws: WebSocket):
     """Client: {"type":"start",voice,lang,speed} then {"type":"text","delta":..}* then {"type":"end"}.
     Server: per chunk a JSON {"type":"chunk",...} then one binary int16 PCM frame; finally {"type":"done",...}."""
     global active
+    # same-origin only: blocks cross-site WebSocket hijacking from other web pages
+    origin = ws.headers.get("origin")
+    if origin and origin.split("://", 1)[-1] != ws.headers.get("host"):
+        return await ws.close(code=1008)
     await ws.accept()
     e = get_engine()
     try:
@@ -91,11 +96,18 @@ async def ws_tts(ws: WebSocket):
             q: asyncio.Queue = asyncio.Queue()
 
             async def reader():
-                while True:
-                    m = await ws.receive_json()
-                    if m["type"] == "end":
-                        return await q.put(None)
-                    await q.put(m.get("delta", ""))
+                sent = 0
+                try:
+                    while True:
+                        m = await ws.receive_json()
+                        if m.get("type") == "end":
+                            return
+                        sent += len(d := str(m.get("delta", "")))
+                        if sent > MAX_CHARS:
+                            return
+                        await q.put(d)
+                finally:
+                    await q.put(None)  # always terminate the stream
 
             async def deltas():
                 while (d := await q.get()) is not None:

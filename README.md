@@ -6,6 +6,8 @@ A streaming text-to-speech **serving layer**: incremental text (e.g. LLM token d
 
 ## Run
 
+The server has no auth and binds to 127.0.0.1 by default; WebSocket connections are same-origin only. Put it behind an authenticated proxy before exposing it. Inputs are capped at 2000 chars per utterance.
+
 ```bash
 ./get_models.sh                      # ~340 MB open weights → ./models
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e .

@@ -88,6 +88,7 @@ class Engine:
         return v
 
     def _synth(self, text: str, voice: str, speed: float, lang: str):
+        speed = min(2.0, max(0.5, speed))
         t = time.perf_counter()
         pcm, sr = self.k.create(text, voice=voice, speed=speed, lang=lang)
         return pcm, sr, (time.perf_counter() - t) * 1000
@@ -101,7 +102,7 @@ class Engine:
         async def pump():
             nonlocal t0
             # early=False is the baseline: one synth call over the whole text (what stock kokoro.create does)
-            ch = Chunker() if early else Chunker(10**9, 10**9, 10**9)
+            ch = Chunker() if early else Chunker(10**9, 10**9, 2000)
             async for d in deltas:
                 t0 = t0 or time.perf_counter()
                 for c in ch.feed(d):
