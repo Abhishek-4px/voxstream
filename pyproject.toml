@@ -1,0 +1,9 @@
+[project]
+name = "voxstream"
+version = "0.1.0"
+description = "Streaming TTS serving layer: incremental-text chunking, WebSocket/HTTP API, live latency benchmarks"
+requires-python = ">=3.10"
+dependencies = ["kokoro-onnx", "fastapi", "uvicorn[standard]", "numpy", "psutil", "soundfile"]
+
+[tool.setuptools]
+packages = ["voxstream"]
