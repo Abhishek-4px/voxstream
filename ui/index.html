@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>voxstream — live streaming TTS benchmarks</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f3efe6;--panel:#faf8f2;--line:#cfc8b6;--tx:#1c1a15;--mut:#6b6556;--ok:#1d6b45;--warn:#a8650d;--bad:#a8321f;--acc:#c8441a;--acc2:#2a2822}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif}
+header{padding:22px 28px 14px;border-bottom:2px solid var(--tx)}
+h1{font:600 26px/1.1 ui-serif,Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.3px}
+.sub{color:var(--mut);margin-top:4px}
+.meta{margin-top:10px;font:12px ui-monospace,Menlo,monospace;color:var(--mut)}.meta i{font-style:normal;color:var(--tx)}.meta span+span:before{content:" · ";color:var(--line)}
+main{display:grid;grid-template-columns:330px 1fr;gap:28px;padding:22px 28px 36px;max-width:1500px;margin:auto}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.panel{border-top:1px solid var(--tx);padding:10px 0 4px}
+.panel h2{margin:0 0 10px;font:600 12px ui-sans-serif,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--tx)}
+label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+textarea,select,input[type=number]{width:100%;background:#fff;color:var(--tx);border:1px solid var(--line);border-radius:2px;padding:7px 9px;font:inherit}
+textarea{height:130px;resize:vertical}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=checkbox]{accent-color:var(--acc)}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+button{background:var(--tx);color:var(--bg);border:1px solid var(--tx);border-radius:2px;padding:9px 14px;font-weight:600;cursor:pointer;font-size:13px}
+button.sec{background:transparent;color:var(--tx)}
+button:hover{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:wait}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);border-top:2px solid var(--tx);border-bottom:1px solid var(--line)}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.kpi{padding:12px 14px 10px 0;margin-right:14px;border-right:1px solid var(--line)}.kpi:last-child{border:0}
+.kpi small{display:block;color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+.kpi b{display:block;font:600 30px ui-serif,Georgia,serif;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:11px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:1200px){.grid2{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:22px}
+svg text{font:10px ui-monospace,Menlo,monospace;fill:var(--mut)}
+table{width:100%;border-collapse:collapse;font:12px ui-monospace,Menlo,monospace}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500}
+.log{max-height:170px;overflow:auto;font:12px ui-monospace,Menlo,monospace;color:var(--mut)}
+.log div{padding:3px 0;border-bottom:1px solid var(--line)}.log b{color:var(--tx);font-weight:600}
+.note{font-size:12px;color:var(--mut);margin-top:8px}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.ab{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:10px}.ab div{border-left:3px solid var(--line);padding-left:10px}.ab small{display:block;color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase}.ab b{font:600 26px ui-serif,Georgia,serif}
+</style>
+</head>
+<body>
+<header>
+  <h1>voxstream</h1>
+  <div class="sub">Streaming text-to-speech serving layer — live latency measurements</div>
+  <div class="meta"><span>model <i id="i-model">…</i></span><span>cpu <i id="i-cpu">…</i></span><span>runtime <i id="i-prov">…</i></span><span>workers <i id="i-work">…</i></span><span>measured live, browser ↔ local server</span></div>
+</header>
+
+<main>
+  <div class="col">
+    <div class="panel">
+      <h2>Synthesize</h2>
+      <label>Text</label>
+      <textarea id="text">Thanks for calling, this is the voice assistant. I checked your order, and it shipped this morning. It should arrive on Thursday afternoon, anything else I can help with?</textarea>
+      <div class="row"><div><label>Language</label><select id="lang"></select></div><div><label>Voice</label><select id="voice"></select></div></div>
+      <label>Speed <span id="speedv">1.0×</span></label><input id="speed" type="range" min="0.6" max="1.6" step="0.05" value="1">
+      <label><input id="llm" type="checkbox" checked> Stream text like an LLM — <span id="tpsv">25</span> tokens/s</label>
+      <input id="tps" type="range" min="5" max="120" step="5" value="25">
+      <div class="row" style="margin-top:12px"><button id="go">▶ Speak</button><button id="stop" class="sec">■ Stop</button></div>
+      <div class="note">Text is sent to the server as deltas; audio is played as each chunk arrives. TTFA = first text delta sent → first audio bytes received.</div>
+    </div>
+    <div class="panel">
+      <h2>Benchmark</h2>
+      <div class="row"><div><label>Concurrent streams</label><select id="conc"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></div>
+      <div><label>Requests</label><input id="nreq" type="number" value="16" min="1" max="200"></div></div>
+      <div class="row" style="margin-top:12px"><button id="bench">Run benchmark</button><button id="sweep" class="sec">Sweep 1→8</button></div>
+      <div id="prog" class="note"></div>
+      <table style="margin-top:10px"><thead><tr><th>conc</th><th>TTFA p50</th><th>TTFA p95</th><th>RTF p50</th><th>×real-time</th></tr></thead><tbody id="bt"></tbody></table>
+    </div>
+    <div class="panel">
+      <h2>What we changed: A/B</h2>
+      <div class="note" style="margin-top:0"><b>Baseline</b> = synthesize the whole text in one call (stock behaviour). <b>voxstream</b> = clause-aware early flush, so the first chunk is short and audio starts sooner.</div>
+      <div class="row" style="margin-top:10px"><div><label>Pairs</label><input id="npair" type="number" value="6" min="1" max="30"></div><button id="ab" style="margin-top:20px">Run A/B</button></div>
+      <div class="ab"><div><small>Baseline TTFA p50</small><b id="ab-a">–</b></div><div><small>voxstream TTFA p50</small><b id="ab-b" style="color:var(--acc)">–</b></div><div><small>Reduction</small><b id="ab-d">–</b></div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="kpis">
+      <div class="kpi"><small>TTFA · last</small><b id="k-ttfa">–</b><span>target 50–100 ms</span></div>
+      <div class="kpi"><small>RTF · last</small><b id="k-rtf">–</b><span>synth time ÷ audio time</span></div>
+      <div class="kpi"><small>TTFA p50 / p95</small><b id="k-p" style="font-size:22px;padding-top:5px">–</b><span id="k-n">session</span></div>
+      <div class="kpi"><small>Throughput</small><b id="k-x">–</b><span>× real-time (bench)</span></div>
+      <div class="kpi"><small>Active streams</small><b id="k-act">0</b><span>server-side</span></div>
+      <div class="kpi"><small>CPU · server RSS</small><b id="k-cpu" style="font-size:22px;padding-top:5px">–</b><span id="k-mem"></span></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>Time to first audio · per request</h2><svg id="c-ttfa" viewBox="0 0 560 190" width="100%"></svg></div>
+      <div class="panel"><h2>Real-time factor · per request</h2><svg id="c-rtf" viewBox="0 0 560 190" width="100%"></svg></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h2>Last request · chunk timeline</h2><svg id="c-wf" viewBox="0 0 560 190" width="100%"></svg>
+        <div class="legend"><span><i style="background:var(--acc)"></i>synth running</span><span><i style="background:var(--acc2)"></i>audio duration (playback)</span></div></div>
+      <div class="panel"><h2>Benchmark · TTFA vs concurrency</h2><svg id="c-sw" viewBox="0 0 560 190" width="100%"></svg></div>
+    </div>
+    <div class="panel"><h2>Chunk log</h2><div class="log" id="log"></div></div>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={ttfa:[],rtf:[],sweep:{},last:null,ctx:null,next:0,live:new Set()};
+let INFO;
+
+const pct=(a,p)=>{if(!a.length)return NaN;a=[...a].sort((x,y)=>x-y);return a[Math.min(a.length-1,Math.round(p/100*(a.length-1)))]};
+const f0=x=>isFinite(x)?x.toFixed(0):'–';
+
+async function init(){
+  INFO=await (await fetch('/api/info')).json();
+  $('i-model').textContent=INFO.model.split(' (')[0];$('i-cpu').textContent=INFO.cpu+' · '+INFO.cores+' threads';
+  $('i-prov').textContent=INFO.providers[0].replace('ExecutionProvider','');$('i-work').textContent=INFO.workers;
+  $('lang').innerHTML=Object.entries(INFO.langs).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+  $('lang').onchange=fillVoices;fillVoices();
+  $('speed').oninput=e=>$('speedv').textContent=(+e.target.value).toFixed(2)+'×';
+  $('tps').oninput=e=>$('tpsv').textContent=e.target.value;
+  setInterval(poll,800);poll();draw();
+}
+const SAMPLES={'en-us':null,'es':'Gracias por llamar. Revisé su pedido, y salió esta mañana. Llegará el jueves por la tarde, ¿puedo ayudarle en algo más?','fr-fr':'Merci de votre appel. J’ai vérifié votre commande, elle est partie ce matin. Elle arrivera jeudi après-midi, puis-je vous aider avec autre chose ?','hi':'कॉल करने के लिए धन्यवाद। मैंने आपका ऑर्डर देखा, वह आज सुबह भेज दिया गया है। वह गुरुवार दोपहर तक पहुँच जाएगा।','it':'Grazie per la chiamata. Ho controllato il suo ordine, è partito questa mattina. Arriverà giovedì pomeriggio, posso aiutarla in altro?','pt-br':'Obrigado por ligar. Verifiquei o seu pedido, e ele foi enviado hoje de manhã. Deve chegar na quinta-feira à tarde.','de':null};
+const EN=$('text')?.value;
+function fillVoices(){const l=$('lang').value;$('voice').innerHTML=INFO.langs[l].voices.map(v=>`<option>${v}</option>`).join('');
+  if(SAMPLES[l])$('text').value=SAMPLES[l];else if(l==='en-us'||l==='en-gb')$('text').value=window.__en||($('text').value);}
+window.__en=$('text').value;
+
+async function poll(){try{const s=await (await fetch('/api/stats')).json();
+  $('k-act').textContent=s.active;$('k-cpu').textContent=s.cpu.toFixed(0)+'% · '+s.rss_mb+'MB';$('k-mem').textContent='system mem '+s.mem+'%';}catch(e){}}
+
+/* ---------- one streaming request over WebSocket ---------- */
+function speak({text,voice,lang,speed,llm,tps,play,early=true}){
+  return new Promise((resolve,reject)=>{
+    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/tts');
+    ws.binaryType='arraybuffer';
+    const r={chunks:[],ttfa:null,t0:null};let meta=null,stopped=false;
+    r.cancel=()=>{stopped=true;try{ws.close()}catch(e){}resolve(null)};
+    ws.onopen=async()=>{
+      ws.send(JSON.stringify({type:'start',voice,lang,speed,early}));
+      const toks=llm?text.match(/\S+\s*/g):[text];
+      r.t0=performance.now();
+      for(const t of toks){if(stopped)return;ws.send(JSON.stringify({type:'text',delta:t}));if(llm)await new Promise(s=>setTimeout(s,1000/tps))}
+      if(!stopped)ws.send(JSON.stringify({type:'end'}));
+    };
+    ws.onmessage=e=>{
+      if(typeof e.data==='string'){const m=JSON.parse(e.data);
+        if(m.type==='chunk')meta=m;
+        else if(m.type==='done'){r.done=m;r.wall=performance.now()-r.t0;ws.close();resolve(r)}
+      }else{
+        const now=performance.now()-r.t0;
+        if(r.ttfa===null)r.ttfa=now;
+        r.chunks.push({...meta,rx:now});
+        if(play)enqueue(e.data,meta.sr);
+        if(r.onchunk)r.onchunk(r);
+      }
+    };
+    ws.onerror=()=>reject(new Error('ws error'));
+  });
+}
+function enqueue(buf,sr){
+  S.ctx=S.ctx||new AudioContext();const c=S.ctx;
+  const i16=new Int16Array(buf),f=new Float32Array(i16.length);for(let i=0;i<f.length;i++)f[i]=i16[i]/32768;
+  const ab=c.createBuffer(1,f.length,sr);ab.copyToChannel(f,0);
+  const s=c.createBufferSource();s.buffer=ab;s.connect(c.destination);
+  const at=Math.max(c.currentTime+0.02,S.next);s.start(at);S.next=at+ab.duration;S.live.add(s);s.onended=()=>S.live.delete(s);
+}
+function stopAudio(){S.live.forEach(s=>{try{s.stop()}catch(e){}});S.live.clear();S.next=0}
+
+/* ---------- record + render ---------- */
+function record(r){
+  if(!r||!r.done)return;
+  S.ttfa.push(r.ttfa);S.rtf.push(r.done.rtf);S.last=r;draw();
+}
+$('go').onclick=async()=>{
+  $('go').disabled=true;stopAudio();$('log').innerHTML='';
+  const r=await speak({text:$('text').value,voice:$('voice').value,lang:$('lang').value,speed:+$('speed').value,llm:$('llm').checked,tps:+$('tps').value,play:true}).catch(console.error);
+  $('go').disabled=false;record(r);
+  if(r)r.chunks.forEach((c,i)=>log(i,c));
+  S.cur=r;
+};
+$('stop').onclick=()=>{stopAudio();S.cur&&S.cur.cancel&&S.cur.cancel();$('go').disabled=false};
+function log(i,c){$('log').insertAdjacentHTML('beforeend',`<div><b>#${i+1}</b> “${c.text}” — synth ${c.synth_ms.toFixed(0)} ms → ${c.audio_ms.toFixed(0)} ms audio · arrived ${c.rx.toFixed(0)} ms</div>`)}
+
+async function runBench(conc,n,label){
+  const text=$('text').value,voice=$('voice').value,lang=$('lang').value;
+  let done=0,rows=[],i=0;const t0=performance.now();
+  const worker=async()=>{while(i<n){i++;const r=await speak({text,voice,lang,speed:1,llm:false,play:false});if(!r)continue;
+    rows.push(r);done++;S.ttfa.push(r.ttfa);S.rtf.push(r.done.rtf);S.last=r;$('prog').textContent=`${label}: ${done}/${n} done`;draw()}};
+  await Promise.all(Array.from({length:conc},worker));
+  const wall=(performance.now()-t0)/1000,audio=rows.reduce((a,r)=>a+r.done.audio_ms,0)/1000;
+  const res={conc,ttfa50:pct(rows.map(r=>r.ttfa),50),ttfa95:pct(rows.map(r=>r.ttfa),95),rtf50:pct(rows.map(r=>r.done.rtf),50),x:audio/wall};
+  S.sweep[conc]=res;S.x=res.x;draw();$('prog').textContent=`${label}: finished — ${n} requests in ${wall.toFixed(1)} s`;
+}
+$('bench').onclick=async()=>{$('bench').disabled=$('sweep').disabled=true;await runBench(+$('conc').value,+$('nreq').value,`conc ${$('conc').value}`);$('bench').disabled=$('sweep').disabled=false};
+$('sweep').onclick=async()=>{$('bench').disabled=$('sweep').disabled=true;for(const c of [1,2,4,8])await runBench(c,Math.max(+$('nreq').value,c*2),`sweep conc ${c}`);$('bench').disabled=$('sweep').disabled=false};
+
+/* ---------- drawing ---------- */
+function lineChart(el,ys,{target,unit,fmt=f0,color='var(--acc)'}){
+  const W=560,H=190,L=44,B=22,T=10,R=10,n=Math.max(ys.length,20),max=Math.max(...ys,target?target[1]*1.4:1,1)*1.15;
+  const X=i=>L+(W-L-R)*i/(n-1),Y=v=>T+(H-T-B)*(1-v/max);let g='';
+  for(let k=0;k<=4;k++){const v=max*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d9d3c5"/><text x="${L-6}" y="${Y(v)+3}" text-anchor="end">${fmt(v)}</text>`}
+  if(target)g+=`<rect x="${L}" y="${Y(target[1])}" width="${W-L-R}" height="${Y(target[0])-Y(target[1])}" fill="#1d6b45" opacity=".12"/><text x="${W-R-4}" y="${Y(target[1])-3}" text-anchor="end" style="fill:#1d6b45">target ${target[0]}–${target[1]}${unit}</text>`;
+  if(ys.length){const d=ys.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+    g+=`<path d="${d}" fill="none" stroke="${color}" stroke-width="2"/>`+ys.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="2.3" fill="${color}"/>`).join('');
+    g+=`<text x="${L}" y="${H-5}">request # (last ${ys.length})</text>`}
+  else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle">run Speak or Benchmark…</text>`;
+  el.innerHTML=g;
+}
+function waterfall(el,r){
+  const W=560,L=8,R=10;if(!r){el.innerHTML=`<text x="${W/2}" y="95" text-anchor="middle">no request yet</text>`;return}
+  const cs=r.chunks,end=Math.max(...cs.map(c=>c.rx+c.audio_ms),1),X=v=>L+(W-L-R)*v/end,rowH=Math.min(24,150/cs.length);let g='';
+  let play=0;
+  cs.forEach((c,i)=>{const y=14+i*(rowH+4),s=c.rx-c.synth_ms,ps=Math.max(play,c.rx);play=ps+c.audio_ms;
+    g+=`<rect x="${X(s)}" y="${y}" width="${Math.max(2,X(c.rx)-X(s))}" height="${rowH/2-1}" rx="0" fill="var(--acc)"/>`+
+       `<rect x="${X(ps)}" y="${y+rowH/2}" width="${Math.max(2,X(play)-X(ps))}" height="${rowH/2-1}" rx="0" fill="var(--acc2)" opacity=".75"/>`+
+       `<text x="${X(s)+2}" y="${y-2}" style="fill:#1c1a15">${c.text.slice(0,34)}${c.text.length>34?'…':''}</text>`});
+  g+=`<line x1="${X(r.ttfa)}" x2="${X(r.ttfa)}" y1="4" y2="172" stroke="#1d6b45" stroke-dasharray="3 3"/><text x="${X(r.ttfa)+4}" y="184" style="fill:#1d6b45">first audio ${r.ttfa.toFixed(0)} ms</text><text x="${W-R}" y="184" text-anchor="end">${end.toFixed(0)} ms</text>`;
+  el.innerHTML=g;
+}
+function sweepChart(el){
+  const ks=Object.keys(S.sweep).map(Number).sort((a,b)=>a-b);
+  if(!ks.length){el.innerHTML=`<text x="280" y="95" text-anchor="middle">run “Sweep 1→8”</text>`;return}
+  const W=560,H=190,L=44,B=24,T=10,R=10,max=Math.max(...ks.map(k=>S.sweep[k].ttfa95))*1.15,bw=(W-L-R)/ks.length;
+  const Y=v=>T+(H-T-B)*(1-v/max);let g='';
+  for(let k=0;k<=4;k++){const v=max*k/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#d9d3c5"/><text x="${L-6}" y="${Y(v)+3}" text-anchor="end">${f0(v)}</text>`}
+  ks.forEach((k,i)=>{const s=S.sweep[k],x=L+i*bw+bw*.15,w=bw*.3;
+    g+=`<rect x="${x}" y="${Y(s.ttfa50)}" width="${w}" height="${H-B-Y(s.ttfa50)}" fill="var(--acc)" rx="0"/><rect x="${x+w+3}" y="${Y(s.ttfa95)}" width="${w}" height="${H-B-Y(s.ttfa95)}" fill="var(--warn)" rx="0"/>`+
+       `<text x="${x+w}" y="${H-8}" text-anchor="middle">${k}×</text><text x="${x}" y="${Y(s.ttfa50)-3}">${f0(s.ttfa50)}</text><text x="${x+w+3}" y="${Y(s.ttfa95)-3}">${f0(s.ttfa95)}</text>`});
+  g+=`<text x="${L}" y="12" style="fill:var(--acc)">■ p50</text><text x="${L+44}" y="12" style="fill:var(--warn)">■ p95 (ms)</text>`;el.innerHTML=g;
+}
+function draw(){
+  const t=S.ttfa,r=S.rtf;
+  $('k-ttfa').textContent=t.length?f0(t[t.length-1])+' ms':'–';
+  const tl=t[t.length-1];$('k-ttfa').style.color=!t.length?'':tl<=100?'var(--ok)':tl<=300?'var(--warn)':'var(--bad)';
+  $('k-rtf').textContent=r.length?r[r.length-1].toFixed(3):'–';
+  const rl=r[r.length-1];$('k-rtf').style.color=!r.length?'':rl<=0.2?'var(--ok)':rl<=0.5?'var(--warn)':'var(--bad)';
+  $('k-p').textContent=t.length?f0(pct(t,50))+' / '+f0(pct(t,95)):'–';$('k-n').textContent=`ms · ${t.length} requests`;
+  $('k-x').textContent=S.x?S.x.toFixed(1)+'×':'–';
+  lineChart($('c-ttfa'),t.slice(-40),{target:[50,100],unit:'ms'});
+  lineChart($('c-rtf'),r.slice(-40),{target:[0.1,0.2],unit:'',fmt:v=>v.toFixed(2),color:'var(--acc2)'});
+  waterfall($('c-wf'),S.last);sweepChart($('c-sw'));
+  $('bt').innerHTML=Object.keys(S.sweep).map(Number).sort((a,b)=>a-b).map(k=>{const s=S.sweep[k];return `<tr><td>${k}</td><td>${f0(s.ttfa50)} ms</td><td>${f0(s.ttfa95)} ms</td><td>${s.rtf50.toFixed(2)}</td><td>${s.x.toFixed(1)}×</td></tr>`}).join('');
+}
+$('ab').onclick=async()=>{
+  $('ab').disabled=true;const A=[],B=[],o={text:$('text').value,voice:$('voice').value,lang:$('lang').value,speed:1,llm:false,play:false};
+  for(let i=0;i<+$('npair').value;i++){
+    for(const early of (i%2?[true,false]:[false,true])){const r=await speak({...o,early});if(r)(early?B:A).push(r.ttfa)}
+    const a=pct(A,50),b=pct(B,50);$('ab-a').textContent=f0(a)+' ms';$('ab-b').textContent=f0(b)+' ms';$('ab-d').textContent=(100*(1-b/a)).toFixed(0)+'%';
+    $('ab').textContent=`Pair ${i+1}`;
+  }
+  $('ab').textContent='Run A/B';$('ab').disabled=false;
+};
+init();
+</script>
+</body>
+</html>

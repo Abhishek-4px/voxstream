@@ -1,0 +1,44 @@
+{
+  "model": "Kokoro-82M ONNX (fp32, CPU)",
+  "machine": "macOS-27.0.1-arm64-arm-64bit",
+  "load_avg_1m_after": 18.11767578125,
+  "load_avg_1m_before": 3.75537109375,
+  "results": [
+    {
+      "concurrency": 1,
+      "requests": 24,
+      "ttfa_p50_ms": 662.4943750211969,
+      "ttfa_p95_ms": 778.8388329790905,
+      "rtf_p50": 0.29944206645768007,
+      "rtf_p95": 0.39918160443145706,
+      "throughput_x_realtime": 3.2970138415322805
+    },
+    {
+      "concurrency": 2,
+      "requests": 24,
+      "ttfa_p50_ms": 1026.3557090656832,
+      "ttfa_p95_ms": 1303.7100420333445,
+      "rtf_p50": 0.4825376223607237,
+      "rtf_p95": 0.630197542806046,
+      "throughput_x_realtime": 3.9819697515890504
+    },
+    {
+      "concurrency": 4,
+      "requests": 24,
+      "ttfa_p50_ms": 2148.947999929078,
+      "ttfa_p95_ms": 2487.977790995501,
+      "rtf_p50": 1.0044458480361724,
+      "rtf_p95": 1.2750010488768264,
+      "throughput_x_realtime": 3.8258641151762136
+    },
+    {
+      "concurrency": 8,
+      "requests": 24,
+      "ttfa_p50_ms": 4824.3365419330075,
+      "ttfa_p95_ms": 6079.569417051971,
+      "rtf_p50": 2.288959666833351,
+      "rtf_p95": 2.8882642140901966,
+      "throughput_x_realtime": 3.34042053443594
+    }
+  ]
+}
