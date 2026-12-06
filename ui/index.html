@@ -56,6 +56,12 @@ th{color:var(--mut);font-weight:500}
 <main>
   <div class="col">
     <div class="panel">
+      <h2>What we changed: A/B</h2>
+      <div class="note" style="margin-top:0"><b>Baseline</b> = synthesize the whole text in one call (stock behaviour). <b>voxstream</b> = clause-aware early flush, so the first chunk is short and audio starts sooner.</div>
+      <div class="row" style="margin-top:10px"><div><label>Pairs</label><input id="npair" type="number" value="6" min="1" max="30"></div><button id="ab" style="margin-top:20px">Run A/B</button></div>
+      <div class="ab"><div><small>Baseline TTFA p50</small><b id="ab-a">–</b></div><div><small>voxstream TTFA p50</small><b id="ab-b" style="color:var(--acc)">–</b></div><div><small>Reduction</small><b id="ab-d">–</b></div></div>
+    </div>
+    <div class="panel">
       <h2>Synthesize</h2>
       <label>Text</label>
       <textarea id="text">Thanks for calling, this is the voice assistant. I checked your order, and it shipped this morning. It should arrive on Thursday afternoon, anything else I can help with?</textarea>
@@ -74,15 +80,15 @@ th{color:var(--mut);font-weight:500}
       <div id="prog" class="note"></div>
       <table style="margin-top:10px"><thead><tr><th>conc</th><th>TTFA p50</th><th>TTFA p95</th><th>RTF p50</th><th>×real-time</th></tr></thead><tbody id="bt"></tbody></table>
     </div>
-    <div class="panel">
-      <h2>What we changed: A/B</h2>
-      <div class="note" style="margin-top:0"><b>Baseline</b> = synthesize the whole text in one call (stock behaviour). <b>voxstream</b> = clause-aware early flush, so the first chunk is short and audio starts sooner.</div>
-      <div class="row" style="margin-top:10px"><div><label>Pairs</label><input id="npair" type="number" value="6" min="1" max="30"></div><button id="ab" style="margin-top:20px">Run A/B</button></div>
-      <div class="ab"><div><small>Baseline TTFA p50</small><b id="ab-a">–</b></div><div><small>voxstream TTFA p50</small><b id="ab-b" style="color:var(--acc)">–</b></div><div><small>Reduction</small><b id="ab-d">–</b></div></div>
-    </div>
   </div>
 
   <div class="col">
+    <div id="abbar" style="display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:22px;align-items:center;border-top:2px solid var(--acc);border-bottom:1px solid var(--line);padding:12px 0">
+      <div style="font:600 12px ui-sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:var(--acc)">A/B result<br><span style="color:var(--mut);font-weight:400;letter-spacing:0;text-transform:none">time to first audio, p50</span></div>
+      <div><small style="color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase">Baseline (whole text)</small><div id="bb-a" style="font:600 34px ui-serif,Georgia,serif">–</div></div>
+      <div><small style="color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase">voxstream (early flush)</small><div id="bb-b" style="font:600 34px ui-serif,Georgia,serif;color:var(--acc)">–</div></div>
+      <div><small style="color:var(--mut);font-size:11px;letter-spacing:1px;text-transform:uppercase">Reduction</small><div id="bb-d" style="font:600 34px ui-serif,Georgia,serif;color:var(--ok)">–</div><div id="bb-s" style="font-size:11px;color:var(--mut)">press "Run A/B" in the left panel</div></div>
+    </div>
     <div class="kpis">
       <div class="kpi"><small>TTFA · last</small><b id="k-ttfa">–</b><span>target 50–100 ms</span></div>
       <div class="kpi"><small>RTF · last</small><b id="k-rtf">–</b><span>synth time ÷ audio time</span></div>
@@ -248,7 +254,7 @@ $('ab').onclick=async()=>{
   $('ab').disabled=true;const A=[],B=[],o={text:$('text').value,voice:$('voice').value,lang:$('lang').value,speed:1,llm:false,play:false};
   for(let i=0;i<+$('npair').value;i++){
     for(const early of (i%2?[true,false]:[false,true])){const r=await speak({...o,early});if(r)(early?B:A).push(r.ttfa)}
-    const a=pct(A,50),b=pct(B,50);$('ab-a').textContent=f0(a)+' ms';$('ab-b').textContent=f0(b)+' ms';$('ab-d').textContent=(100*(1-b/a)).toFixed(0)+'%';
+    const a=pct(A,50),b=pct(B,50);$('ab-a').textContent=f0(a)+' ms';$('ab-b').textContent=f0(b)+' ms';$('ab-d').textContent=(100*(1-b/a)).toFixed(0)+'%';$('bb-a').textContent=f0(a)+' ms';$('bb-b').textContent=f0(b)+' ms';$('bb-d').textContent=(100*(1-b/a)).toFixed(0)+'%';$('bb-s').textContent=`${A.length} baseline vs ${B.length} voxstream requests`;
     $('ab').textContent=`Pair ${i+1}`;
   }
   $('ab').textContent='Run A/B';$('ab').disabled=false;
